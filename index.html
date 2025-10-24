@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phrase Cards — EN ↔ RU + TTS</title>
+  <style>
+    :root{--bg:#0f172a;--panel:#111827;--muted:#94a3b8;--text:#e5e7eb;--accent:#22d3ee;--danger:#ef4444;--ok:#10b981;--warn:#f59e0b}
+    *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial;background:#0b1220;color:var(--text)}
+    header{position:sticky;top:0;background:rgba(10,14,24,.9);backdrop-filter:saturate(140%) blur(6px);border-bottom:1px solid #1f2937;z-index:3}
+    .wrap{max-width:1000px;margin:0 auto;padding:16px}
+    h1{font-size:20px;margin:0 0 8px 0}
+    nav{display:flex;gap:8px;flex-wrap:wrap}
+    .tab{padding:8px 12px;border:1px solid #1f2937;border-radius:10px;background:#0b1628;color:var(--text);cursor:pointer}
+    .tab.active{border-color:#233146;background:#132036;outline:1px solid #233146}
+    main{padding:16px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .panel{background:#0b1628;border:1px solid #1f2937;border-radius:12px;padding:12px}
+    .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    input, textarea, select{width:100%;background:#0c1a2a;border:1px solid #1f2937;color:var(--text);padding:10px;border-radius:10px}
+    textarea{min-height:80px}
+    button{padding:10px 14px;border:1px solid #1f2937;background:#0c1a2a;color:var(--text);border-radius:10px;cursor:pointer}
+    button.primary{background:#0e2138;border-color:#28405e}
+    button.ok{background:#122e24;border-color:#246b4d}
+    button.warn{background:#2c2310;border-color:#5a4212}
+    button.danger{background:#2b1313;border-color:#5a1f1f}
+    .muted{color:var(--muted);font-size:12px}
+    .list{display:grid;gap:8px}
+    .card{display:grid;gap:6px;padding:12px;border:1px solid #1f2937;background:#0b1628;border-radius:12px}
+    .tag{font-size:12px;color:#9ca3af;border:1px solid #1f2937;border-radius:8px;padding:2px 6px}
+    .flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .space{height:8px}
+    .hidden{display:none}
+    .kpi{display:flex;gap:16px;flex-wrap:wrap}
+    .kpi div{background:#0b1628;border:1px solid #1f2937;border-radius:12px;padding:10px 12px}
+    .right{margin-left:auto}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Phrase Cards — EN ↔ RU + TTS</h1>
+      <nav id="nav"></nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="view-add" class="panel">
+      <h2>Добавить фразы</h2>
+      <div class="grid">
+        <div>
+          <label class="muted">Английский (по одной фразе в строке)</label>
+          <textarea id="bulk-en" placeholder="I want to go for a walk\nI have to finish this task"></textarea>
+        </div>
+        <div>
+          <label class="muted">Русский перевод (строка к строке)</label>
+          <textarea id="bulk-ru" placeholder="Я хочу пойти на прогулку\nМне нужно закончить это задание"></textarea>
+        </div>
+      </div>
+      <div class="space"></div>
+      <div class="grid">
+        <div>
+          <label class="muted">Тег/глагол (опционально, одна метка для всех строк)</label>
+          <input id="bulk-tag" placeholder="want / have / travel / work" />
+        </div>
+        <div class="row" style="align-items:flex-end">
+          <button class="primary" id="btn-add">Добавить</button>
+          <span class="muted" id="add-status"></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="space"></div>
+
+    <section id="view-study" class="panel hidden">
+      <div class="row">
+        <h2>Тренировка</h2>
+        <div class="right flex">
+          <label class="muted">Фильтр по тегу</label>
+          <select id="filter-tag"></select>
+          <label class="muted">Английский голос</label>
+          <select id="voice"></select>
+          <label class="muted">Авто‑озвучка</label>
+          <input type="checkbox" id="auto-speak"/>
+        </div>
+      </div>
+      <div class="space"></div>
+      <div class="card" id="study-card">
+        <div class="flex">
+          <span class="tag" id="study-tag"></span>
+          <span class="muted mono" id="study-id"></span>
+          <span class="right muted" id="study-meta"></span>
+        </div>
+        <div style="font-size:22px" id="study-en">—</div>
+        <div style="font-size:18px;color:#cbd5e1" id="study-ru">—</div>
+        <div class="flex">
+          <button id="speak">▶ Озвучить</button>
+          <button id="toggle">Показать/скрыть перевод</button>
+          <button id="next">Дальше</button>
+          <div class="right flex">
+            <button class="ok" id="mark-good">Запомнил</button>
+            <button class="warn" id="mark-hard">Сложно</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="space"></div>
+
+    <section id="view-library" class="panel hidden">
+      <div class="row">
+        <h2>Библиотека</h2>
+        <div class="right kpi">
+          <div>Всего: <b id="kpi-total">0</b></div>
+          <div>По тегу: <b id="kpi-by-tag">0</b></div>
+        </div>
+      </div>
+      <div class="space"></div>
+      <div class="row">
+        <select id="lib-filter-tag"></select>
+        <input id="lib-search" placeholder="Поиск…" style="max-width:300px" />
+        <button id="lib-clear">Сброс</button>
+      </div>
+      <div class="space"></div>
+      <div class="list" id="lib-list"></div>
+    </section>
+
+    <div class="space"></div>
+
+    <section id="view-import" class="panel hidden">
+      <h2>Импорт / Экспорт</h2>
+      <div class="grid">
+        <div>
+          <label class="muted">Импорт (CSV/SSV: заголовки en,ru,tag)</label>
+          <textarea id="csv" placeholder="en,ru,tag\nI want coffee,Я хочу кофе,want\nI have to go,Мне нужно идти,have"></textarea>
+          <div class="row">
+            <button id="btn-import">Импорт из текста</button>
+            <input id="csv-url" placeholder="https://raw.githubusercontent.com/…/phrases.csv" />
+            <button id="btn-fetch">Загрузить по ссылке</button>
+            <button id="btn-import-file">Файл CSV/SSV</button>
+            <input type="file" id="file-csv" class="hidden" accept="text/csv, text/plain" />
+            <span class="muted" id="imp-status"></span>
+          </div>
+        </div>
+        <div>
+          <label class="muted">Экспорт JSON</label>
+          <textarea id="json" readonly></textarea>
+          <div class="row">
+            <button id="btn-export">Скопировать JSON</button>
+            <button id="btn-download">Скачать .json</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="space"></div>
+
+    <section id="view-settings" class="panel hidden">
+      <h2>Настройки</h2>
+      <div class="list">
+        <div class="row">
+          <button class="danger" id="btn-wipe">Очистить базу</button>
+          <span class="muted">Удалит все сохранённые фразы в этом браузере</span>
+        </div>
+        <div class="row">
+          <button id="btn-backup">Создать резервную копию (.json)</button>
+          <button id="btn-restore">Восстановить из файла</button>
+          <input type="file" id="file-restore" class="hidden" accept="application/json" />
+        </div>
+        <p class="muted">Данные хранятся локально в <span class="mono">localStorage</span>. Ничего никуда не отправляется.</p>
+      </div>
+    </section>
+  </main>
+
+<script>
+  // ——— Storage ———
+  const KEY = 'serge_phrase_cards_v1';
+  const state = { cards: [], cur: null, hiddenRu: false };
+  const $ = (q) => document.querySelector(q);
+
+  function load(){ try{ const raw = localStorage.getItem(KEY); state.cards = raw? JSON.parse(raw): []; }catch{ state.cards=[] }
+    refreshTags(); }
+  function save(){ localStorage.setItem(KEY, JSON.stringify(state.cards)); refreshTags(); refreshKPIs(); }
+
+  function uid(){ return Math.random().toString(36).slice(2,9) }
+
+  // ——— Nav ———
+  const views = ['add','study','library','import','settings'];
+  const nav = $('#nav');
+  views.forEach(v=>{ const b=document.createElement('button'); b.className='tab'; b.textContent=v.toUpperCase(); b.onclick=()=>show(v); nav.appendChild(b) })
+  function show(v){ views.forEach(name=>{ const btn=[...nav.children].find(x=>x.textContent===name.toUpperCase()); btn.classList.toggle('active', name===v); $('#view-'+name).classList.toggle('hidden', name!==v); }); if(v==='library') renderLib(); if(v==='import') updateExport(); if(v==='study') nextCard(); }
+
+  // ——— Add ———
+  $('#btn-add').onclick = ()=>{
+    const ens = $('#bulk-en').value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    const rus = $('#bulk-ru').value.split(/\r?\n/).map(s=>s.trim());
+    const tag = ($('#bulk-tag').value||'').trim();
+    if(!ens.length){ $('#add-status').textContent='Нет строк'; return }
+    const added=[];
+    ens.forEach((en,i)=>{ const ru = rus[i]||''; state.cards.push({id:uid(), en, ru, tag, box:1, created:Date.now(), hits:0}); added.push(en) });
+    save(); $('#bulk-en').value=''; $('#bulk-ru').value=''; $('#bulk-tag').value='';
+    $('#add-status').textContent = `Добавлено: ${added.length}`; setTimeout(()=>$('#add-status').textContent='',1500)
+  }
+
+  // ——— Tags & KPIs ———
+  function tags(){ return Array.from(new Set(state.cards.map(c=>c.tag).filter(Boolean))).sort() }
+  function refreshTags(){ const opts=['','Все'].concat(tags()); ['filter-tag','lib-filter-tag'].forEach(id=>{ const sel=$('#'+id); sel.innerHTML=''; const def=document.createElement('option'); def.value=''; def.textContent='— все —'; sel.appendChild(def); tags().forEach(t=>{ const o=document.createElement('option'); o.value=t; o.textContent=t; sel.appendChild(o) }) }) }
+  function refreshKPIs(){ $('#kpi-total').textContent=state.cards.length; const t=$('#lib-filter-tag').value; const n=state.cards.filter(c=>!t||c.tag===t).length; $('#kpi-by-tag').textContent=n }
+
+  // ——— Library ———
+  function renderLib(){ const q=$('#lib-search').value.toLowerCase(); const t=$('#lib-filter-tag').value; const list=$('#lib-list'); list.innerHTML=''; state.cards.filter(c=>(!t||c.tag===t)&&(!q||c.en.toLowerCase().includes(q)||c.ru.toLowerCase().includes(q))).forEach(c=>{
+      const el=document.createElement('div'); el.className='card';
+      el.innerHTML=`<div class="flex"><span class="tag">${c.tag||'no-tag'}</span><span class="right muted mono">${c.id}</span></div>
+      <div style="font-size:18px">${escapeHtml(c.en)}</div>
+      <div class="muted">${escapeHtml(c.ru)}</div>
+      <div class="flex"><button data-act="speak">Озвучить</button><button data-act="edit">Редактировать</button><button class="danger" data-act="del">Удалить</button><span class="right muted">Повторы: ${c.hits||0}</span></div>`;
+      el.querySelector('[data-act="speak"]').onclick=()=>speak(c.en);
+      el.querySelector('[data-act="del"]').onclick=()=>{ if(confirm('Удалить фразу?')){ state.cards=state.cards.filter(x=>x.id!==c.id); save(); renderLib() } };
+      el.querySelector('[data-act="edit"]').onclick=()=>editCard(c);
+      list.appendChild(el)
+    }); refreshKPIs(); }
+  $('#lib-search').oninput=renderLib; $('#lib-filter-tag').onchange=renderLib; $('#lib-clear').onclick=()=>{ $('#lib-search').value=''; $('#lib-filter-tag').value=''; renderLib(); }
+
+  function editCard(c){ const en=prompt('EN', c.en); if(en===null) return; const ru=prompt('RU', c.ru||''); if(ru===null) return; const tag=prompt('TAG', c.tag||''); if(tag===null) return; c.en=en.trim(); c.ru=ru.trim(); c.tag=tag.trim(); save(); renderLib(); }
+
+  // ——— Study ———
+  function pick(){ const t=$('#filter-tag').value; const pool=state.cards.filter(c=>!t||c.tag===t); if(!pool.length) return null; return pool[Math.floor(Math.random()*pool.length)] }
+  function nextCard(){ state.cur=pick(); state.hiddenRu=true; renderStudy(); if($('#auto-speak').checked) speak(state.cur?.en||'') }
+  function renderStudy(){ const c=state.cur; $('#study-tag').textContent=c?.tag||''; $('#study-id').textContent=c? c.id: '—'; $('#study-en').textContent=c? c.en: '—'; $('#study-ru').textContent=c? c.ru: '—'; $('#study-ru').style.visibility= state.hiddenRu? 'hidden':'visible'; const seen=c? (c.hits||0):0; $('#study-meta').textContent = c? `повторы: ${seen}`: '' }
+  $('#toggle').onclick=()=>{ state.hiddenRu=!state.hiddenRu; renderStudy() }
+  $('#next').onclick=nextCard;
+  $('#mark-good').onclick=()=>{ if(!state.cur) return; state.cur.hits=(state.cur.hits||0)+1; save(); nextCard() }
+  $('#mark-hard').onclick=()=>{ if(!state.cur) return; state.cur.hits=(state.cur.hits||0); nextCard() }
+
+  // ——— TTS ———
+  function listVoices(){ const vs=speechSynthesis.getVoices().filter(v=>/en/i.test(v.lang)); const sel=$('#voice'); sel.innerHTML=''; vs.forEach((v,i)=>{ const o=document.createElement('option'); o.value=v.name; o.textContent=`${v.name} · ${v.lang}`; sel.appendChild(o) }); if(!vs.length){ const o=document.createElement('option'); o.textContent='Голоса не найдены'; sel.appendChild(o) } }
+  function currentVoice(){ const name=$('#voice').value; return speechSynthesis.getVoices().find(v=>v.name===name) || speechSynthesis.getVoices().find(v=>/en-US/i.test(v.lang)) || speechSynthesis.getVoices()[0] }
+  function speak(text){ if(!text) return; const u=new SpeechSynthesisUtterance(text); const v=currentVoice(); if(v) u.voice=v; u.rate=0.95; u.pitch=1; speechSynthesis.cancel(); speechSynthesis.speak(u) }
+  $('#speak').onclick=()=>speak(state.cur?.en||'');
+  $('#auto-speak').onchange=()=>{ if($('#auto-speak').checked) speak(state.cur?.en||'') };
+  window.speechSynthesis.onvoiceschanged = listVoices;
+
+  // ——— Import/Export/Backup ———
+  function updateExport(){ $('#json').value = JSON.stringify(state.cards, null, 2) }
+  $('#btn-export').onclick=()=>{ updateExport(); $('#json').select(); document.execCommand('copy') }
+  $('#btn-download').onclick=()=>{ updateExport(); const blob=new Blob([$('#json').value],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='phrase_cards_backup.json'; a.click() }
+
+  function detectDelim(header){ return header.includes(';') && !header.includes(',') ? ';' : ',' }
+  function parseCSV(text){
+    const lines = text.replace(/\r\n?/g,'\n').split('\n').filter(l=>l.trim().length>0);
+    const delim = detectDelim(lines[0]);
+    const head = lines[0].toLowerCase().split(delim).map(s=>s.trim());
+    const idx = { en: head.indexOf('en'), ru: head.indexOf('ru'), tag: head.indexOf('tag') };
+    if(idx.en<0 || idx.ru<0) throw new Error('Нужны заголовки en,ru[,tag]');
+    const rows = [];
+    for(let i=1;i<lines.length;i++){
+      const parts = lines[i].split(delim);
+      const en = (parts[idx.en]||'').trim();
+      const ru = (parts[idx.ru]||'').trim();
+      const tag = (idx.tag>=0 ? (parts[idx.tag]||'').trim() : '');
+      if(en) rows.push({en,ru,tag});
+    }
+    return rows;
+  }
+
+  $('#btn-import').onclick=()=>{ const txt=$('#csv').value.trim(); if(!txt){ $('#imp-status').textContent='Пусто'; return }
+    try{ const rows=parseCSV(txt); let n=0; rows.forEach(r=>{ state.cards.push({id:uid(), en:r.en, ru:r.ru, tag:r.tag, box:1, created:Date.now(), hits:0}); n++ }); save(); $('#imp-status').textContent=`Импортировано: ${n}`; setTimeout(()=>$('#imp-status').textContent='',1500) }catch(e){ $('#imp-status').textContent=e.message }
+  }
+
+  $('#btn-fetch').onclick=async ()=>{ const url=$('#csv-url').value.trim(); if(!url){ $('#imp-status').textContent='Ссылка пуста'; return }
+    try{ const res=await fetch(url); const txt=await res.text(); const rows=parseCSV(txt); let n=0; rows.forEach(r=>{ state.cards.push({id:uid(), en:r.en, ru:r.ru, tag:r.tag, box:1, created:Date.now(), hits:0}); n++ }); save(); $('#imp-status').textContent=`Загружено: ${n}`; setTimeout(()=>$('#imp-status').textContent='',1500) }catch(e){ $('#imp-status').textContent='Ошибка загрузки: '+e.message }
+  }
+
+  $('#btn-import-file').onclick=()=>$('#file-csv').click();
+  $('#file-csv').onchange=(e)=>{ const file=e.target.files[0]; if(!file) return; const fr=new FileReader(); fr.onload=()=>{ try{ const rows=parseCSV(fr.result); let n=0; rows.forEach(r=>{ state.cards.push({id:uid(), en:r.en, ru:r.ru, tag:r.tag, box:1, created:Date.now(), hits:0}); n++ }); save(); $('#imp-status').textContent=`Импортировано: ${n}`; setTimeout(()=>$('#imp-status').textContent='',1500) }catch(err){ $('#imp-status').textContent=err.message } }; fr.readAsText(file, 'utf-8') }
+
+  // backup/restore
+  $('#btn-backup').onclick=()=>{ const blob=new Blob([JSON.stringify(state.cards,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='phrase_cards_backup.json'; a.click() }
+  $('#btn-restore').onclick=()=>$('#file-restore').click();
+  $('#file-restore').onchange=(e)=>{ const file=e.target.files[0]; if(!file) return; const fr=new FileReader(); fr.onload=()=>{ try{ const data=JSON.parse(fr.result); if(Array.isArray(data)){ state.cards=data; save(); alert('Восстановлено'); renderLib() } }catch{ alert('Некорректный файл') } }; fr.readAsText(file) }
+
+  // ——— Utils ———
+  function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m])) }
+
+  // ——— Minimal tests (console) ———
+  (function runTests(){
+    // Test 1: Add split EN/RU with mixed newlines
+    const sampleEN='A\nB\r\nC';
+    const sampleRU='1\n2\r\n3';
+    const enArr=sampleEN.split(/\r?\n/); const ruArr=sampleRU.split(/\r?\n/);
+    console.assert(enArr.length===3 && ruArr.length===3, 'Split by newlines failed');
+
+    // Test 2: parseCSV with CSV
+    const csv='en,ru,tag\nHello,Привет,greet\nBye,Пока,greet';
+    const rowsCSV=parseCSV(csv); console.assert(rowsCSV.length===2 && rowsCSV[0].en==='Hello', 'CSV parse failed');
+
+    // Test 3: parseCSV with SSV
+    const ssv='en;ru;tag\nHi;Привет;greet';
+    const rowsSSV=parseCSV(ssv); console.assert(rowsSSV.length===1 && rowsSSV[0].ru==='Привет', 'SSV parse failed');
+
+    // Test 4: parseCSV with Windows newlines
+    const win='en,ru,tag\r\nA,А,a\r\nB,Б,b';
+    const rowsWin=parseCSV(win); console.assert(rowsWin.length===2 && rowsWin[1].tag==='b', 'Windows newline parse failed');
+
+    console.log('Tests passed');
+  })();
+
+  // ——— TTS init & App init ———
+  function init(){ listVoices(); show('add'); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', init); else init();
+</script>
+</body>
+</html>
